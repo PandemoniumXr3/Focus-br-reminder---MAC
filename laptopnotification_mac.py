@@ -2,18 +2,22 @@ import random
 import time
 import json
 import subprocess
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from pync import Notifier
 
-# boring maar effectief ouwe
+# =========================
+# BORING STUFF BUT IT'S NEEDED 
+# =========================
 WORK_MINUTES = 25
 BREAK_MINUTES = 5
 BLOCKS_PER_CYCLE = 3
+END_HOUR = 22
 DATA_FILE = Path("focus_data.json")
 
-# START OF THE FOCUS BATTLLEEEEE
-
+# =========================
+# START WAAWRDE FOCUS BLOCKS
+# =========================
 block = 1
 mode = "LEARNING"
 
@@ -31,6 +35,9 @@ MODE_MESSAGES = {
 }
 
 
+# =========================
+# DATA OPSLAAN / LADUHHHH
+# =========================
 def load_data():
     today = str(date.today())
 
@@ -41,8 +48,6 @@ def load_data():
 
             saved_date = data.get("date")
             total_blocks = data.get("total_blocks", 0)
-
-            # reset automatisch als datum anduursss is
 
             if saved_date != today:
                 return {"date": today, "total_blocks": 0}
@@ -60,10 +65,14 @@ def save_data(total_blocks):
         "date": str(date.today()),
         "total_blocks": total_blocks
     }
+
     with open(DATA_FILE, "w", encoding="utf-8") as f:
         json.dump(data, f)
 
 
+# =========================
+# MAC KUT FUNCTIES
+# =========================
 def mac_say(text):
     try:
         subprocess.run(["say", text], check=False)
@@ -78,21 +87,36 @@ def notify(title, message):
         print(f"Notificatie fout: {e}")
 
 
+# =========================
+# STOP CHECK POT
+# =========================
+def should_stop_now():
+    return datetime.now().hour >= END_HOUR
+
+
+# =========================
+# COUNTDOWN HAPPY NEW YEARRRR
+# =========================
 def countdown(minutes, label):
     total_seconds = int(minutes * 60)
 
     for i in range(total_seconds, 0, -1):
+        if should_stop_now():
+            print("\nTime to shut down 🌙")
+            return False
+
         mins = i // 60
         secs = i % 60
         print(f"{label} | {mins}:{secs:02d}", end="\r", flush=True)
         time.sleep(1)
 
     print(" " * 100, end="\r", flush=True)
+    return True
 
 
-# data laden
-
-
+# =========================
+# SCRIPT START <SCRIPT> AT TUE = TRUE
+# =========================
 data = load_data()
 total_blocks = data["total_blocks"]
 current_day = date.today()
@@ -105,59 +129,81 @@ notify(
 print("SCRIPT STARTED ⚡")
 print(f"Totaal geladen blokken: {total_blocks}")
 print(f"Totaal XP geladen: {total_blocks * 10}")
+print(f"Auto shutdown om {END_HOUR}:00 🌙")
+print("Stop handmatig met CTRL + C\n")
 
-while True:
-    # reset op nieuwe dag
+
+# =========================
+# HOOFDLOOP FOCUS SYS    ||
+# =========================
+
+try:
+    while True:
+        # stop als het te laat is
+        if should_stop_now():
+            print("Time to shut down 🌙")
+            break
+
+        # nieuwe dag = reset
+        if date.today() != current_day:
+            try:
+                current_day = date.today()
+                total_blocks = 0
+                block = 1
+                mode = "LEARNING"
+                save_data(total_blocks)
+                notify(
+                    "Nieuwe dag 🌅",
+                    "Totaal blokken reset naar 0"
+                )
+            except Exception as e:
+                print(f"Fout bij resetten van de dag: {e}")
 
 
-    if date.today() != current_day:
-        current_day = date.today()
-        total_blocks = 0
-        block = 1
-        mode = "LEARNING"
+
+        # <WORK SESSIONS>
+        work_label = f"{mode} | {MODE_MESSAGES[mode]} | Blok {block}/{BLOCKS_PER_CYCLE} | Totaal {total_blocks}"
+        finished_work = countdown(WORK_MINUTES, work_label)
+
+        if not finished_work:
+            break
+
+        mac_say("focus complete")
+
+        total_blocks += 1
         save_data(total_blocks)
 
         notify(
-            "Nieuwe dag 🌅",
-            "Totaal blokken reset naar 0"
+            f"{mode} | Blok {block}/{BLOCKS_PER_CYCLE} klaar ✅",
+            f"{random.choice(BREAK_MESSAGES)}\nTotaal vandaag: {total_blocks}"
         )
 
-    # work session
-    countdown(
-        WORK_MINUTES,
-        f"{mode} | Blok {block}/{BLOCKS_PER_CYCLE} | Totaal {total_blocks}"
-    )
+        print("BREAK TIME 🍵")
 
-    mac_say("focus complete")
+        # <BREAK SESSION>
+        finished_break = countdown(BREAK_MINUTES, "Break")
 
-    total_blocks += 1
-    save_data(total_blocks)
+        if not finished_break:
+            break
 
-    notify(
-        f"{mode} | Blok {block}/{BLOCKS_PER_CYCLE} klaar ✅",
-        f"{random.choice(BREAK_MESSAGES)}\nTotaal vandaag: {total_blocks}"
-    )
+        block += 1
 
-    print("BREAK TIME 🍵")
+        # Mode switch na x blokken
+        if block > BLOCKS_PER_CYCLE:
+            mode = "BUILDING" if mode == "LEARNING" else "LEARNING"
+            block = 1
+            xp = total_blocks * 10
 
-    # break session
-    countdown(BREAK_MINUTES, "Break")
+            notify(
+                "3 Focus Blocks done! 🏆",
+                f"Nu wisselen naar {mode} mode 🛠️"
+            )
 
-    block += 1
+            notify(
+                "Focus.Sys XP Verdiend! ⚡",
+                f"Je hebt {xp} XP verdiend! LEVELING UP get theme point m8 🎉"
+            )
 
-    # na 3 blokken andere mode
-
-    if block > BLOCKS_PER_CYCLE:
-        mode = "BUILDING" if mode == "LEARNING" else "LEARNING"
-        block = 1
-        xp = total_blocks * 10
-
-        notify(
-            "3 Focus Blocks done! 🏆",
-            f"Nu wisselen naar {mode} mode 🛠️"
-        )
-
-        notify(
-            "Focus.Sys XP Verdiend! ⚡",
-            f"Je hebt {xp} XP verdiend! 🎉"
-        )
+except KeyboardInterrupt:
+    print("\nHandmatig gestopt met CTRL + C ⚡")
+    notify("Focus.Sys gestopt 🛑", "Handmatig gestopt")
