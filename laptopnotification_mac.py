@@ -168,7 +168,7 @@ try:
         if not finished_work:
             break
 
-        mac_say("focus complete")
+        mac_say(f"FOCUS-BLOCK {block} COMPLETE, 1 block verder GO MIKE GO MIKE")
 
         total_blocks += 1
         save_data(total_blocks)
